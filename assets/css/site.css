@@ -207,6 +207,11 @@ main{position:relative}
 .rules li{font-weight:400;counter-increment:r;padding-left:30px;position:relative;font-size:13px;line-height:1.7}
 .rules li::before{content:counter(r,decimal-leading-zero);position:absolute;left:0;top:2px;
   color:var(--red);font-size:11px;letter-spacing:.06em}
+/* The one step that goes somewhere. .side is pointer-events:none so its words
+   never swallow a drag meant for the pile behind them, and that also means a
+   link inside it cannot be clicked until it asks for the pointer back. */
+.rules__a{color:inherit;pointer-events:auto;cursor:pointer;
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 
 .volumes{position:relative;z-index:var(--z-text);pointer-events:none;max-width:560px;margin-bottom:clamp(48px,9vh,110px)}
 .vol{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;
@@ -263,7 +268,11 @@ main{position:relative}
   border-top:1px solid var(--ink);display:flex;flex-wrap:wrap;gap:26px 40px;
   justify-content:space-between;font-size:12px;line-height:1.75;letter-spacing:.04em}
 .foot p{margin:0}
-.foot__col{max-width:none;width:min(132px,44vw)}
+.foot__col{max-width:none;width:min(172px,44vw)}
+/* "Phone-free gatherings." keeps its own line and "We" starts the next one.
+   The break is a <br>; this is what stops the first sentence breaking inside
+   itself, and the width above is what gives it the room to do that. */
+.foot__one{white-space:nowrap}
 .foot__col--end{width:min(150px,48vw);overflow-wrap:anywhere}
 .foot__col--end{text-align:right;margin-left:auto}
 .foot__k{font-weight:700;text-transform:uppercase;letter-spacing:.12em}
@@ -317,6 +326,10 @@ main{position:relative}
   .form{max-width:none}
   .submit{width:100%;text-align:center;padding:18px 20px}
   .foot{flex-direction:column;gap:18px}
+  /* Stacked, so neither column is competing for the width and both can take
+     what they need. 132px could not hold "Phone-free gatherings." on one
+     line and 44vw cannot either on a 320px phone. */
+  .foot__col,.foot__col--end{width:auto}
   .foot__col--end{text-align:left;margin-left:0}
 }
 /* four nav items in a monospace face do not fit a phone at the desktop size */
