@@ -34,9 +34,6 @@ EVENTS = [
         "title": "12.12",
         "tile": "ga1212-25.jpg",
         "tile_alt": "A guest in a star-covered room, HBD written across the bottom of the print",
-        "say": ("from the Birthday Edition, scanned as they came back from the lab. "
-                "Tap one to hold it up. The ones with writing on them were signed "
-                "on the night."),
         "locked": True,
     },
 ]
@@ -193,8 +190,6 @@ def build_room(ev):
 <main class="page" id="room">
   <p class="page__k"><a href="../">Gallery</a> / MARKCODE</p>
   <h1 class="page__t">TITLE</h1>
-  <p class="page__say"><span class="page__count">COUNT prints</span> SAY</p>
-
   <ul class="prints">
 """ + NL.join(items) + """
   </ul>
@@ -209,7 +204,7 @@ def build_room(ev):
 """)
     body = (body.replace("MARKCODE", ev["mark"].split(":")[0])
                 .replace("TITLE", ev["title"]).replace("COUNT", str(n))
-                .replace("SAY", ev["say"]).replace("UP", up).replace("VER", V))
+                .replace("UP", up).replace("VER", V))
     write(os.path.join(DIR, "gallery", ev["dir"], "index.html"), body)
     return n
 
