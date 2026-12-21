@@ -1,0 +1,178 @@
+/* ============================================================
+   GOING ANALOG  —  THE GALLERY
+   Two jobs, each guarded on the markup being there, so the one
+   file can load on the index and in a locked room alike:
+
+     1. the lock, the same word and the same session key as the
+        12.12 invite, so one way in covers both
+     2. holding one print up, with the arrows and Escape
+
+   This is NOT the old camera wall. Nothing here writes to
+   storage except the fact that the password was accepted.
+   ============================================================ */
+(function gallery() {
+  var $ = function (s) { return document.querySelector(s); };
+
+  /* ------------------------------------------------------------
+     THE LOCK
+     ------------------------------------------------------------ */
+  (function lockUp() {
+    var lock = $('#lock');
+    if (!lock) return;
+
+    var WORD = 'LUCKYTHREE', KEY = 'ga_1212';
+    var form = $('#lockForm'), pw = $('#pw'), no = $('#no'), room = $('#room');
+
+    var opened = false;
+    function open() {
+      if (opened) return;
+      opened = true;
+      /* Start at the top of the wall, not at whatever offset the page
+         was left at while the password was being typed. */
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      lock.classList.add('is-open');
+      if (room) room.removeAttribute('aria-hidden');
+      setTimeout(function () { lock.hidden = true; }, 500);
+    }
+
+    var seen = false;
+    try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+    if (seen) { open(); }
+    else {
+      if (room) room.setAttribute('aria-hidden', 'true');
+      setTimeout(function () { pw.focus(); }, 120);
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var tried = (pw.value || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (tried === WORD) {
+        try { sessionStorage.setItem(KEY, '1'); } catch (e2) {}
+        no.textContent = '';
+        open();
+      } else {
+        no.textContent = 'Not it. Ask whoever sent you.';
+        pw.value = '';
+        pw.focus();
+      }
+    });
+  })();
+
+  /* ------------------------------------------------------------
+     ONE PRINT, HELD UP
+     ------------------------------------------------------------ */
+  (function lightbox() {
+    var box = $('#lb');
+    if (!box) return;
+
+    var prints = [].slice.call(document.querySelectorAll('.print'));
+    if (!prints.length) return;
+
+    var img = $('#lbImg'), num = $('#lbN'),
+        prev = $('#lbPrev'), next = $('#lbNext'), x = $('#lbX'),
+        save = $('#lbSave'), note = $('#lbNote');
+    var at = -1, cameFrom = null;
+
+    /* What the file is called once it is on someone's phone. "ga1212-04.jpg"
+       means nothing in a camera roll; this does. */
+    var SET = (document.querySelector('.page__t') || {}).textContent || 'going-analog';
+    function saveName(i) {
+      return 'going-analog-' + SET.trim().replace(/[^0-9a-z]+/gi, '') +
+             '-' + String(i + 1).padStart(2, '0') + '.jpg';
+    }
+
+    /* The grid shows a 440px thumbnail. Held up it should be the full
+       scan, which is the same name one folder up. */
+    function fullOf(el) {
+      return el.querySelector('img').getAttribute('src').replace('/t/', '/');
+    }
+
+    function show(i) {
+      if (i < 0 || i >= prints.length) return;
+      at = i;
+      var el = prints[i];
+      img.src = fullOf(el);
+      img.alt = el.querySelector('img').getAttribute('alt') || '';
+      num.textContent = (i + 1) + ' / ' + prints.length;
+      prev.disabled = i === 0;
+      next.disabled = i === prints.length - 1;
+      if (note) note.textContent = '';
+    }
+
+    function openAt(i, from) {
+      cameFrom = from || null;
+      box.hidden = false;
+      document.body.style.overflow = 'hidden';
+      show(i);
+      x.focus();
+    }
+
+    function close() {
+      box.hidden = true;
+      document.body.style.overflow = '';
+      /* Put the reader back on the print they opened, not at the top. */
+      if (cameFrom) { cameFrom.focus(); cameFrom = null; }
+    }
+
+    prints.forEach(function (el, i) {
+      el.addEventListener('click', function () { openAt(i, el); });
+    });
+
+    prev.addEventListener('click', function () { show(at - 1); });
+    next.addEventListener('click', function () { show(at + 1); });
+    x.addEventListener('click', close);
+
+    /* Saving one.
+
+       A phone wants the share sheet: on iOS that is the only route to
+       "Save Image" from a web page, and it also opens AirDrop and Messages,
+       which is how these actually travel. Everything else gets a download,
+       which works because the file is served from this same site and the
+       download attribute is honoured for same-origin links.
+
+       The share path needs the bytes, so the file is fetched first. If the
+       fetch or the share is refused, the download is still there underneath,
+       and a share the reader simply cancels is not an error to report. */
+    function canShareFile(file) {
+      try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); }
+      catch (e) { return false; }
+    }
+
+    function fallbackDownload(url, name) {
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    save.addEventListener('click', function () {
+      if (at < 0) return;
+      var url = fullOf(prints[at]), name = saveName(at);
+      note.textContent = '';
+      if (!(window.fetch && navigator.share)) { fallbackDownload(url, name); return; }
+
+      save.disabled = true;
+      note.textContent = 'Getting it\u2026';
+      fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.blob();
+      }).then(function (blob) {
+        var file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+        if (!canShareFile(file)) { fallbackDownload(url, name); return; }
+        return navigator.share({ files: [file] });
+      }).catch(function (err) {
+        /* AbortError is the reader closing the sheet. Nothing went wrong. */
+        if (!err || err.name !== 'AbortError') fallbackDownload(url, name);
+      }).then(function () {
+        save.disabled = false;
+        note.textContent = '';
+      });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (box.hidden) return;
+      if (e.key === 'Escape') { close(); }
+      else if (e.key === 'ArrowLeft') { show(at - 1); }
+      else if (e.key === 'ArrowRight') { show(at + 1); }
+    });
+  })();
+})();
