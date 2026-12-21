@@ -50,6 +50,25 @@
 /* ---------------- the room: the prints themselves ---------------- */
 /* minmax against a min() so a 320px phone gets one column rather than
    two 140px slivers, and a wide screen fills with as many as fit. */
+/* A night can hold more than one kind of print, so the room is walls down
+   a page rather than one grid. */
+.set{margin:0 0 clamp(54px,9vh,110px)}
+.set:last-of-type{margin-bottom:clamp(50px,8vh,100px)}
+.set__t{margin:0 0 clamp(20px,3vh,30px);font-size:11px;letter-spacing:.26em;
+  text-transform:uppercase;font-weight:700;
+  padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.set__n{float:right;font-weight:400;opacity:.5;letter-spacing:.14em}
+
+/* Film is not a polaroid and should not pretend to be one: no turn, no lip,
+   square to the page. The frames come back both ways up and each carries its
+   own width and height, so the three upright ones stay upright instead of
+   being cropped to fit a landscape box. Tops line up, bottoms do not, which
+   is what a contact sheet looks like. */
+.prints--film{align-items:start}
+.prints--film .print{transform:none}
+.prints--film .print img{height:auto}
+@media (hover:hover){.prints--film .print:hover{transform:translateY(-3px)}}
+
 .prints{list-style:none;margin:0 0 clamp(50px,8vh,100px);padding:0;
   display:grid;gap:clamp(18px,3.4vw,52px);
   grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
@@ -100,6 +119,7 @@
      lost by showing it small. 148 is the figure that fits two across at
      375; below about 356px of room it falls back to one on its own. */
   .prints{grid-template-columns:repeat(auto-fill,minmax(min(148px,100%),1fr))}
+  .prints--film{grid-template-columns:repeat(auto-fill,minmax(min(140px,100%),1fr))}
 }
 
 /* ---------------- the door ---------------- */

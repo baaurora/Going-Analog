@@ -27,14 +27,20 @@ NL = "\n"
 # lives in assets/js/gallery.js, which is the same word as the 12.12 invite.
 EVENTS = [
     {
-        "slug": "1212",
         "dir": "12.12",
         "mark": "GO.A1212: Birthday Edition",
         "line": "Make a wish and watch it come true.",
         "title": "12.12",
+        "tile_slug": "1212",
         "tile": "ga1212-28.jpg",
         "tile_alt": "A guest in a star-covered room, HBD written across the bottom of the print",
         "locked": True,
+        # A night can hold more than one kind of print. These come out as
+        # separate walls down the one room, in this order.
+        "sets": [
+            {"slug": "1212",      "label": "Polaroids",   "kind": "pola"},
+            {"slug": "1212-film", "label": "Disposables", "kind": "film"},
+        ],
     },
 ]
 
@@ -148,6 +154,40 @@ def head(title, desc, up):
                 .replace("UP", up).replace("VER", V).replace("BODYCSS", BODYCSS))
 
 
+def jpeg_size(path):
+    """Width and height straight out of a JPEG's SOF marker.
+
+    The film frames come back from the lab both ways up, so the page cannot
+    assume one shape for all of them. Reading it here rather than leaning on
+    Pillow keeps this script runnable on a plain Python with nothing
+    installed, which is the whole point of it.
+    """
+    with open(path, "rb") as f:
+        if f.read(2) != b"\xff\xd8":
+            return None
+        while True:
+            b = f.read(1)
+            if not b:
+                return None
+            if b != b"\xff":
+                continue
+            while b == b"\xff":
+                b = f.read(1)
+            m = b[0]
+            if m in (0xD8, 0xD9) or 0xD0 <= m <= 0xD7:
+                continue
+            ln = f.read(2)
+            if len(ln) < 2:
+                return None
+            ln = (ln[0] << 8) + ln[1]
+            # the SOF markers carry the dimensions; DHT, DAC and the restarts do not
+            if m in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                     0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                d = f.read(5)
+                return ((d[3] << 8) + d[4], (d[1] << 8) + d[2])
+            f.seek(ln - 2, 1)
+
+
 def prints_of(slug):
     t = os.path.join(DIR, "assets/img/gallery", slug, "t")
     if not os.path.isdir(t):
@@ -162,17 +202,38 @@ def write(path, text):
 
 
 def build_room(ev):
-    names = prints_of(ev["slug"])
-    n = len(names)
     up = "../../"
-    items = []
-    for i, p in enumerate(names):
-        items.append(
-            '      <li><button class="print" type="button" style="--r:%sdeg"\n'
-            '              aria-label="Print %d of %d, open it larger">\n'
-            '        <img src="%sassets/img/gallery/%s/t/%s" width="440" height="541"\n'
-            '             loading="lazy" decoding="async" alt="Print %d from %s"></button></li>'
-            % (TURNS[i % len(TURNS)], i + 1, n, up, ev["slug"], p, i + 1, ev["title"]))
+    sets, n = [], 0
+
+    for st in ev["sets"]:
+        names = prints_of(st["slug"])
+        film = st["kind"] == "film"
+        items = []
+        for p in names:
+            n += 1
+            if film:
+                # Film comes back both ways up, so each frame is given its own
+                # shape and sits square to the page. A turn would only look
+                # like a polaroid pretending, and a fixed box would crop the
+                # three upright frames in half.
+                w, h = jpeg_size(os.path.join(DIR, "assets/img/gallery",
+                                              st["slug"], "t", p)) or (560, 374)
+                turn, cls = "", " print--film"
+            else:
+                w, h = 440, 541
+                turn, cls = ' style="--r:%sdeg"' % TURNS[(n - 1) % len(TURNS)], ""
+            items.append(
+                '      <li><button class="print%s" type="button"%s\n'
+                '              aria-label="Print %d, open it larger">\n'
+                '        <img src="%sassets/img/gallery/%s/t/%s" width="%d" height="%d"\n'
+                '             loading="lazy" decoding="async" alt="Print %d from %s"></button></li>'
+                % (cls, turn, n, up, st["slug"], p, w, h, n, ev["title"]))
+        sets.append(
+            '  <section class="set">\n'
+            '    <h2 class="set__t">%s <span class="set__n">%d</span></h2>\n'
+            '    <ul class="prints%s">\n%s\n    </ul>\n'
+            '  </section>'
+            % (st["label"], len(names), " prints--film" if film else "", NL.join(items)))
 
     body = (head(ev["title"] + " / Gallery / GOING ANALOG",
                  "The prints from " + ev["title"] + (". Invite only." if ev["locked"] else "."),
@@ -190,9 +251,7 @@ def build_room(ev):
 <main class="page" id="room">
   <p class="page__k"><a href="../">Gallery</a> / MARKCODE</p>
   <h1 class="page__t">TITLE</h1>
-  <ul class="prints">
-""" + NL.join(items) + """
-  </ul>
+""" + (NL + NL).join(sets) + """
 </main>
 
 """ + FOOT + "\n\n" + LIGHTBOX + ("\n\n" + LOCK if ev["locked"] else "") + """
@@ -215,17 +274,17 @@ def build_index(counts):
     for ev in EVENTS:
         tiles.append("""    <li>
       <a class="ev-card" href="DIR/">
-        <img class="ev-card__pic" src="UPassets/img/gallery/SLUG/t/TILE"
+        <img class="ev-card__pic" src="UPassets/img/gallery/TILESLUG/t/TILE"
              width="440" height="541" alt="ALT">
         <span class="ev-card__m">MARK</span>
         <span class="ev-card__n">LINE</span>
         <span class="ev-card__d">COUNT prints</span>
         LOCKTAG
       </a>
-    </li>""".replace("DIR", ev["dir"]).replace("SLUG", ev["slug"])
+    </li>""".replace("DIR", ev["dir"]).replace("TILESLUG", ev["tile_slug"])
              .replace("TILE", ev["tile"]).replace("ALT", ev["tile_alt"])
              .replace("MARK", ev["mark"]).replace("LINE", ev["line"])
-             .replace("COUNT", str(counts[ev["slug"]]))
+             .replace("COUNT", str(counts[ev["dir"]]))
              .replace("LOCKTAG", '<span class="ev-card__lock">Password</span>'
                                  if ev["locked"] else "")
              .replace("UP", up))
@@ -266,7 +325,7 @@ if __name__ == "__main__":
     print("building the gallery, v=" + V)
     counts = {}
     for ev in EVENTS:
-        counts[ev["slug"]] = build_room(ev)
-        print("  %s: %d prints" % (ev["title"], counts[ev["slug"]]))
+        counts[ev["dir"]] = build_room(ev)
+        print("  %s: %d prints" % (ev["title"], counts[ev["dir"]]))
     build_index(counts)
     print("done. Remember to bump ?v= on the other pages if site.css changed.")
