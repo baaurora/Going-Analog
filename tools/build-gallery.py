@@ -32,7 +32,7 @@ EVENTS = [
         "mark": "GO.A1212: Birthday Edition",
         "line": "Make a wish and watch it come true.",
         "title": "12.12",
-        "tile": "ga1212-25.jpg",
+        "tile": "ga1212-28.jpg",
         "tile_alt": "A guest in a star-covered room, HBD written across the bottom of the print",
         "locked": True,
     },
@@ -128,7 +128,7 @@ LIGHTBOX = """<!-- one print, held up -->
 LOCK = """<!-- the door -->
 <div class="lock" id="lock">
   <p class="lock__k">TITLE</p>
-  <p class="lock__say">These are invite only, same as the night was. Enter the password.</p>
+  <p class="lock__say">These are invite only. Enter the password.</p>
   <form class="lock__form" id="lockForm">
     <input class="lock__in" id="pw" type="password" placeholder="password"
            autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Password">
