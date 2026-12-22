@@ -40,6 +40,10 @@ EVENTS = [
         "sets": [
             {"slug": "1212",      "label": "Polaroids",   "kind": "pola"},
             {"slug": "1212-film", "label": "Disposables", "kind": "film"},
+            # `deal` means this one is not a wall of its own. The cards are
+            # spaced out down the room so you come upon them between the
+            # photographs, the way they turned up on the night.
+            {"slug": "1212-wish", "label": "Wishes", "kind": "wish", "deal": True},
         ],
     },
 ]
@@ -147,6 +151,9 @@ LOCK = """<!-- the door -->
 # wall is laid out the same way on every visit instead of reshuffling
 # itself under the reader.
 TURNS = [-1.6, 1.2, -0.7, 1.9, -1.3, 0.6, -2.0, 1.5, -1.0, 0.9, -1.8, 1.3]
+# The cards were loose on a table rather than pinned, so they lie at a looser
+# angle than the prints. Fixed, like the prints: the same room every visit.
+WISHTURNS = [2.2, -1.5, 1.1, -2.5, 1.7, -1.0, 2.7, -1.9, 1.4, -2.2, 0.8, -1.6]
 
 
 def head(title, desc, up):
@@ -203,37 +210,63 @@ def write(path, text):
 
 def build_room(ev):
     up = "../../"
-    sets, n = [], 0
 
-    for st in ev["sets"]:
-        names = prints_of(st["slug"])
-        film = st["kind"] == "film"
+    # Walls are photographs, by medium. Anything marked `deal` is threaded
+    # through them instead of getting a wall of its own.
+    walls = [(st, prints_of(st["slug"])) for st in ev["sets"] if not st.get("deal")]
+    cards = [(st, p) for st in ev["sets"] if st.get("deal")
+             for p in prints_of(st["slug"])]
+
+    total = sum(len(ns) for _, ns in walls)
+    # One card after roughly every total/len(cards) photographs, which spreads
+    # them across both walls rather than banking them at either end.
+    drops = {}
+    for i, c in enumerate(cards):
+        drops.setdefault(int(round((i + 0.5) * total / len(cards))), []).append(c)
+
+    def tile(n, st, p, kind):
+        if kind == "pola":
+            w, h = 440, 541
+            turn, cls = ' style="--r:%sdeg"' % TURNS[(n - 1) % len(TURNS)], ""
+            label, alt = "Print %d" % n, "Print %d from %s" % (n, ev["title"])
+        else:
+            # Film comes back both ways up, and a card is whatever size the pad
+            # was, so each one carries its own shape. A fixed box would crop the
+            # upright frames in half.
+            w, h = jpeg_size(os.path.join(DIR, "assets/img/gallery",
+                                          st["slug"], "t", p)) or (560, 374)
+            if kind == "film":
+                turn, cls = "", " print--film"
+                label, alt = "Print %d" % n, "Print %d from %s" % (n, ev["title"])
+            else:
+                turn = ' style="--r:%sdeg"' % WISHTURNS[(n - 1) % len(WISHTURNS)]
+                cls, label = " print--wish", "A wish"
+                # Deliberately not a transcription. The door on this room is a
+                # door and not a safe, and these are people's own wishes.
+                alt = "A wish someone wrote at %s, in marker on an index card" % ev["title"]
+        return ('      <li><button class="print%s" type="button"%s\n'
+                '              aria-label="%s, open it larger">\n'
+                '        <img src="%sassets/img/gallery/%s/t/%s" width="%d" height="%d"\n'
+                '             loading="lazy" decoding="async" alt="%s"></button></li>'
+                % (cls, turn, label, up, st["slug"], p, w, h, alt))
+
+    sets, n, seen = [], 0, 0
+    for st, names in walls:
         items = []
         for p in names:
             n += 1
-            if film:
-                # Film comes back both ways up, so each frame is given its own
-                # shape and sits square to the page. A turn would only look
-                # like a polaroid pretending, and a fixed box would crop the
-                # three upright frames in half.
-                w, h = jpeg_size(os.path.join(DIR, "assets/img/gallery",
-                                              st["slug"], "t", p)) or (560, 374)
-                turn, cls = "", " print--film"
-            else:
-                w, h = 440, 541
-                turn, cls = ' style="--r:%sdeg"' % TURNS[(n - 1) % len(TURNS)], ""
-            items.append(
-                '      <li><button class="print%s" type="button"%s\n'
-                '              aria-label="Print %d, open it larger">\n'
-                '        <img src="%sassets/img/gallery/%s/t/%s" width="%d" height="%d"\n'
-                '             loading="lazy" decoding="async" alt="Print %d from %s"></button></li>'
-                % (cls, turn, n, up, st["slug"], p, w, h, n, ev["title"]))
+            items.append(tile(n, st, p, st["kind"]))
+            seen += 1
+            for cst, cp in drops.get(seen, []):
+                n += 1
+                items.append(tile(n, cst, cp, "wish"))
         sets.append(
             '  <section class="set">\n'
             '    <h2 class="set__t">%s <span class="set__n">%d</span></h2>\n'
             '    <ul class="prints%s">\n%s\n    </ul>\n'
             '  </section>'
-            % (st["label"], len(names), " prints--film" if film else "", NL.join(items)))
+            % (st["label"], len(names),
+               " prints--film" if st["kind"] == "film" else "", NL.join(items)))
 
     body = (head(ev["title"] + " / Gallery / GOING ANALOG",
                  "The prints from " + ev["title"] + (". Invite only." if ev["locked"] else "."),

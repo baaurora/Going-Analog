@@ -69,6 +69,14 @@
 .prints--film .print img{height:auto}
 @media (hover:hover){.prints--film .print:hover{transform:translateY(-3px)}}
 
+/* ---------------- a wish, threaded through ---------------- */
+/* These are loose cards off the table, not photographs, so they keep their
+   turn even on the film wall, where the frames deliberately sit square. */
+.prints--film .print--wish{transform:rotate(var(--r,0deg))}
+@media (hover:hover){
+  .prints--film .print--wish:hover{transform:rotate(var(--r,0deg)) translateY(-3px)}
+}
+
 .prints{list-style:none;margin:0 0 clamp(50px,8vh,100px);padding:0;
   display:grid;gap:clamp(18px,3.4vw,52px);
   grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
