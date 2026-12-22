@@ -32,8 +32,8 @@ EVENTS = [
         "line": "Make a wish and watch it come true.",
         "title": "12.12",
         "tile_slug": "1212",
-        "tile": "ga1212-28.jpg",
-        "tile_alt": "A guest in a star-covered room, HBD written across the bottom of the print",
+        "tile": "ga1212-06.jpg",
+        "tile_alt": "The three birthday girls, arm in arm against the star wall",
         "locked": True,
         # A night can hold more than one kind of print. These come out as
         # separate walls down the one room, in this order.
@@ -110,8 +110,6 @@ PANEL = """  <div class="panel" id="menuPanel" hidden>
 FOOT = """<footer class="foot">
   <div class="foot__col">
     <p class="foot__k">Going Analog</p>
-    <p><span class="foot__one">Phone-free gatherings.</span><br>
-       We take your phone at the door and give it back on your way out.</p>
   </div>
   <div class="foot__col foot__col--end">
     <p class="foot__k">Contact</p>
@@ -301,25 +299,22 @@ def build_room(ev):
     return n
 
 
-def build_index(counts):
+def build_index():
     up = "../"
     tiles = []
     for ev in EVENTS:
+        tw, th = jpeg_size(os.path.join(DIR, "assets/img/gallery",
+                                        ev["tile_slug"], "t", ev["tile"])) or (440, 541)
         tiles.append("""    <li>
       <a class="ev-card" href="DIR/">
         <img class="ev-card__pic" src="UPassets/img/gallery/TILESLUG/t/TILE"
-             width="440" height="541" alt="ALT">
+             width="TILEW" height="TILEH" alt="ALT">
         <span class="ev-card__m">MARK</span>
-        <span class="ev-card__n">LINE</span>
-        <span class="ev-card__d">COUNT prints</span>
-        LOCKTAG
       </a>
     </li>""".replace("DIR", ev["dir"]).replace("TILESLUG", ev["tile_slug"])
+             .replace("TILEW", str(tw)).replace("TILEH", str(th))
              .replace("TILE", ev["tile"]).replace("ALT", ev["tile_alt"])
-             .replace("MARK", ev["mark"]).replace("LINE", ev["line"])
-             .replace("COUNT", str(counts[ev["dir"]]))
-             .replace("LOCKTAG", '<span class="ev-card__lock">Password</span>'
-                                 if ev["locked"] else "")
+             .replace("MARK", ev["mark"])
              .replace("UP", up))
 
     body = (head("Gallery / GOING ANALOG",
@@ -335,10 +330,7 @@ def build_index(counts):
 """ + PANEL.replace("UP", up) + """
 
 <main class="page">
-  <p class="page__k">Archive</p>
   <h1 class="page__t">Gallery</h1>
-  <p class="page__say">Every night, once the film comes back. One room per night,
-     and the ones that were invite only stay invite only.</p>
 
   <ul class="events">
 """ + NL.join(tiles) + """
@@ -360,5 +352,5 @@ if __name__ == "__main__":
     for ev in EVENTS:
         counts[ev["dir"]] = build_room(ev)
         print("  %s: %d prints" % (ev["title"], counts[ev["dir"]]))
-    build_index(counts)
+    build_index()
     print("done. Remember to bump ?v= on the other pages if site.css changed.")

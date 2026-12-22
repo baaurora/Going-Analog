@@ -97,12 +97,13 @@
     var gate = $('#gate'), phone = $('#phone'), jail = $('#jail'),
         stage = $('#stage'), hint = $('#hint'), skip = $('#skip'), site = $('#site');
     if (!gate) return;
-    var opened = false, dragging = false, moved = false, dx = 0, dy = 0, id = null;
+    var opened = false, dragging = false, moved = false, id = null;
 
     function open() {
       if (opened) return;
       opened = true;
       phone.classList.add('is-gone');
+      setT(tx, ty, ' scale(.55)');   /* inline transform wins, so carry the shrink */
       jail.classList.add('is-shut');
       hint.textContent = 'THANK YOU. GO INSIDE.';
       hint.classList.add('is-hot');
@@ -129,42 +130,74 @@
       opened = true; return;
     }
 
-    function overJail() {
-      var p = phone.getBoundingClientRect(), j = jail.getBoundingClientRect();
-      var cx = p.left + p.width / 2, cy = p.top + p.height / 2;
-      return cx > j.left && cx < j.right && cy > j.top && cy < j.bottom;
+    /* The phone is moved with a transform and never with left/top. left/top
+       put a layout on the main thread for every pointer event, and the old
+       hit test measured three more rects on top of that, which is what made
+       this stutter. Everything it needs is measured once, on pointerdown, so
+       the drag itself measures nothing, and the writes are folded onto one
+       frame instead of one per event. */
+    var tx = 0, ty = 0, tx0 = 0, ty0 = 0;   /* where the phone sits, and sat */
+    var sx = 0, sy = 0, px = 0, py = 0;     /* pointer: start, and latest */
+    var c0x = 0, c0y = 0, jr = null;        /* phone centre and jail, cached */
+    var raf = 0, wasHot = null;
+
+    function setT(x, y, extra) {
+      phone.style.transform =
+        'translateY(-50%) translate3d(' + x + 'px,' + y + 'px,0)' + (extra || '');
     }
+    function hotAt(cx, cy) {
+      return !!jr && cx > jr.left && cx < jr.right && cy > jr.top && cy < jr.bottom;
+    }
+    /* only touch the hint when the answer actually changes: rewriting the
+       same text every move re-laid it out every move */
+    function say(hot) {
+      if (hot === wasHot) return;
+      wasHot = hot;
+      jail.classList.toggle('is-hot', hot);
+      hint.classList.toggle('is-hot', hot);
+      hint.textContent = hot ? 'LET GO' : 'DRAG YOUR PHONE INTO THE BOX';
+    }
+    function paint() {
+      raf = 0;
+      var ddx = px - sx, ddy = py - sy;
+      tx = tx0 + ddx; ty = ty0 + ddy;
+      setT(tx, ty);
+      say(hotAt(c0x + ddx, c0y + ddy));
+    }
+
     phone.addEventListener('pointerdown', function (e) {
       if (opened) return;
       dragging = true; moved = false; id = e.pointerId;
       var r = phone.getBoundingClientRect();
-      dx = e.clientX - (r.left + r.width / 2);
-      dy = e.clientY - (r.top + r.height / 2);
-      phone.setPointerCapture(id); phone.classList.add('is-held');
+      jr = jail.getBoundingClientRect();
+      c0x = r.left + r.width / 2; c0y = r.top + r.height / 2;
+      sx = px = e.clientX; sy = py = e.clientY;
+      tx0 = tx; ty0 = ty;
+      try { phone.setPointerCapture(id); } catch (e) {}
+      phone.classList.add('is-held');
     });
     phone.addEventListener('pointermove', function (e) {
       if (!dragging || opened) return;
       moved = true;
-      var s = stage.getBoundingClientRect();
-      phone.style.left = (e.clientX - dx - s.left) + 'px';
-      phone.style.top = (e.clientY - dy - s.top) + 'px';
-      phone.style.transform = 'translate(-50%,-50%)';
-      var hot = overJail();
-      jail.classList.toggle('is-hot', hot);
-      hint.classList.toggle('is-hot', hot);
-      hint.textContent = hot ? 'LET GO' : 'DRAG YOUR PHONE INTO THE BOX';
+      px = e.clientX; py = e.clientY;
+      if (!raf) raf = requestAnimationFrame(paint);
     });
     function release() {
       if (!dragging || opened) return;
       dragging = false;
-      phone.classList.remove('is-held'); jail.classList.remove('is-hot');
-      if (overJail()) {
-        var j = jail.getBoundingClientRect(), s = stage.getBoundingClientRect();
-        phone.style.left = (j.left + j.width / 2 - s.left) + 'px';
-        phone.style.top = (j.top + j.height * 0.55 - s.top) + 'px';
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      phone.classList.remove('is-held');      /* the transition is live again */
+      jail.classList.remove('is-hot');
+      var ddx = px - sx, ddy = py - sy;
+      if (hotAt(c0x + ddx, c0y + ddy)) {
+        /* glide the rest of the way in rather than snapping */
+        tx = tx0 + (jr.left + jr.width / 2 - c0x);
+        ty = ty0 + (jr.top + jr.height * 0.55 - c0y);
+        setT(tx, ty);
         open();
       } else {
-        phone.style.left = ''; phone.style.top = ''; phone.style.transform = '';
+        tx = 0; ty = 0; setT(0, 0);           /* and glide home on a miss */
+        wasHot = null;
         hint.classList.remove('is-hot');
         hint.textContent = 'DRAG YOUR PHONE INTO THE BOX';
       }
@@ -176,10 +209,10 @@
        only way, so nobody can get stuck staring at a phone that will not move */
     function flyIn() {
       if (opened) return;
-      var jb = jail.getBoundingClientRect(), sb = stage.getBoundingClientRect();
-      phone.style.left = (jb.left + jb.width / 2 - sb.left) + 'px';
-      phone.style.top = (jb.top + jb.height * 0.55 - sb.top) + 'px';
-      phone.style.transform = 'translate(-50%,-50%)';
+      var r = phone.getBoundingClientRect(), jb = jail.getBoundingClientRect();
+      tx += jb.left + jb.width / 2 - (r.left + r.width / 2);
+      ty += jb.top + jb.height * 0.55 - (r.top + r.height / 2);
+      setT(tx, ty);
       setTimeout(open, 300);
     }
     phone.addEventListener('click', function (e) {
@@ -195,6 +228,7 @@
   /* ================= DRAGGING ================= */
   function draggable(el) {
     var id = null, sx = 0, sy = 0, bl = 0, bt = 0, arm = null;
+    var px = 0, py = 0, raf = 0;
 
     function begin(pid) {
       id = pid;
@@ -227,13 +261,20 @@
         }
         return;
       }
-      el.style.left = (bl + e.clientX - sx) + 'px';
-      el.style.top = (bt + e.clientY - sy) + 'px';
+      px = e.clientX; py = e.clientY;
+      if (!raf) raf = requestAnimationFrame(move);
       if (e.cancelable) e.preventDefault();
     });
 
+    function move() {
+      raf = 0;
+      el.style.left = (bl + px - sx) + 'px';
+      el.style.top = (bt + py - sy) + 'px';
+    }
+
     function up() {
       if (arm) { clearTimeout(arm); arm = null; }
+      if (raf) { cancelAnimationFrame(raf); raf = 0; move(); }
       if (id !== null) { el.classList.remove('is-held'); id = null; }
       el.classList.remove('is-armed');
     }
@@ -427,10 +468,6 @@
     dodgeText();
     tuckIn();
     labelHost.style.display = SMALL() ? 'none' : '';
-    var note = document.querySelector('.drag-note');
-    if (note) note.textContent = SMALL()
-      ? 'Press and hold to move things.'
-      : 'Everything on this page moves. Drag it.';
   }
   layout();
   window.addEventListener('load', layout);
