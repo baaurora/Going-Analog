@@ -71,7 +71,7 @@
     var img = $('#lbImg'), num = $('#lbN'),
         prev = $('#lbPrev'), next = $('#lbNext'), x = $('#lbX'),
         save = $('#lbSave'), note = $('#lbNote');
-    var at = -1, cameFrom = null;
+    var at = -1, cameFrom = null, asked = 0;
 
     /* What the file is called once it is on someone's phone. "ga1212-04.jpg"
        means nothing in a camera roll; this does. */
@@ -87,16 +87,38 @@
       return el.querySelector('img').getAttribute('src').replace('/t/', '/');
     }
 
+    /* Putting the full scan straight into src looks right on a fast desktop and
+       is wrong on a phone: the browser keeps the PREVIOUS print on screen until
+       the new file has decoded, while the counter has already moved on. You tap
+       print 150 and spend a second looking at print 40 labelled 150 of 227.
+
+       So the thumbnail goes up first. It is the print you just tapped, it is
+       already in the cache because it is on the wall behind you, and it appears
+       in the same frame as the number. The scan replaces it once it has decoded.
+       `asked` settles the race when someone holds the arrow down: a scan that
+       arrives after a later print was asked for is dropped rather than shown. */
     function show(i) {
       if (i < 0 || i >= prints.length) return;
       at = i;
-      var el = prints[i];
-      img.src = fullOf(el);
-      img.alt = el.querySelector('img').getAttribute('alt') || '';
+      var el = prints[i], thumb = el.querySelector('img');
+      var src = fullOf(el), mine = ++asked;
+
+      img.alt = thumb.getAttribute('alt') || '';
       num.textContent = (i + 1) + ' / ' + prints.length;
       prev.disabled = i === 0;
       next.disabled = i === prints.length - 1;
       if (note) note.textContent = '';
+
+      var pre = new Image();
+      pre.onload = function () { if (mine === asked) img.src = src; };
+      pre.src = src;
+      /* Already seen once, so there is nothing to stand in for. */
+      if (pre.complete) { img.src = src; }
+      else { img.src = thumb.currentSrc || thumb.src; }
+
+      /* Next is what nearly everyone asks for next. Fetch it quietly now so
+         the arrow is instant and the stand-in is never needed twice. */
+      if (i + 1 < prints.length) { (new Image()).src = fullOf(prints[i + 1]); }
     }
 
     function openAt(i, from) {
