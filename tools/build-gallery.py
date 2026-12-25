@@ -44,7 +44,8 @@ EVENTS = [
             # saved to Bianca's roll in one sitting and they keep that order,
             # so the wall runs the way the night ran. Same square treatment as
             # the film, since they come back both ways up too.
-            {"slug": "1212-cam",  "label": "Digital",     "kind": "film"},
+            {"slug": "1212-cam",  "label": "Digital",     "kind": "film",
+             "wall": "cam", "uprights_first": True},
             # `deal` means this one is not a wall of its own. The cards are
             # spaced out down the room so you come upon them between the
             # photographs, the way they turned up on the night.
@@ -216,7 +217,24 @@ def build_room(ev):
 
     # Walls are photographs, by medium. Anything marked `deal` is threaded
     # through them instead of getting a wall of its own.
-    walls = [(st, prints_of(st["slug"])) for st in ev["sets"] if not st.get("deal")]
+    def ordered(st):
+        names = prints_of(st["slug"])
+        if not st.get("uprights_first"):
+            return names
+        # A row of the grid is as tall as the tallest frame in it, so an
+        # upright standing next to a landscape leaves a hole under the
+        # landscape. Standing the uprights together means a row holds one
+        # shape or the other and sits to its own height. The order inside
+        # each group is left alone, so the night still runs in sequence
+        # within them. Measured, not assumed from the file name.
+        tall, wide = [], []
+        for p in names:
+            w, h = jpeg_size(os.path.join(DIR, "assets/img/gallery",
+                                          st["slug"], "t", p)) or (1, 1)
+            (tall if h > w else wide).append(p)
+        return tall + wide
+
+    walls = [(st, ordered(st)) for st in ev["sets"] if not st.get("deal")]
     cards = [(st, p) for st in ev["sets"] if st.get("deal")
              for p in prints_of(st["slug"])]
 
@@ -269,7 +287,9 @@ def build_room(ev):
             '    <ul class="prints%s">\n%s\n    </ul>\n'
             '  </section>'
             % (st["label"], len(names),
-               " prints--film" if st["kind"] == "film" else "", NL.join(items)))
+               (" prints--film" if st["kind"] == "film" else "")
+               + (" prints--" + st["wall"] if st.get("wall") else ""),
+               NL.join(items)))
 
     body = (head(ev["title"] + " / Gallery / GOING ANALOG",
                  "The prints from " + ev["title"] + (". Invite only." if ev["locked"] else "."),
