@@ -59,6 +59,51 @@
   })();
 
   /* ------------------------------------------------------------
+     PACKING THE MIXED WALLS
+
+     The polaroids are all one shape so they tile by themselves. The film
+     and the digital photographs are not: a landscape frame sharing a row
+     with an upright one used to sit in a cell as tall as the upright and
+     leave the rest blank. Giving every tile a row span the size of its own
+     height lets the short ones stop where they stop.
+
+     The height is readable before the pictures arrive, because every img
+     carries width and height, so this does not wait on the network.
+     ------------------------------------------------------------ */
+  (function pack() {
+    var walls = [].slice.call(document.querySelectorAll('.prints--film'));
+    if (!walls.length || !window.requestAnimationFrame) return;
+
+    function lay() {
+      walls.forEach(function (ul) {
+        ul.classList.add('is-packed');
+        var cs = getComputedStyle(ul);
+        var unit = parseFloat(cs.gridAutoRows) || 4;
+        var kids = [].slice.call(ul.children);
+        /* Drop every span first, so each tile is measured at its natural
+           height and not at the one the last column count gave it. */
+        kids.forEach(function (li) { li.style.gridRowEnd = ''; });
+        var spans = kids.map(function (li) {
+          return Math.max(1, Math.ceil(li.getBoundingClientRect().height / unit));
+        });
+        kids.forEach(function (li, i) { li.style.gridRowEnd = 'span ' + spans[i]; });
+      });
+    }
+
+    lay();
+    /* The column count changes with the window, and so therefore does every
+       height. One pass per frame is plenty. */
+    var raf = 0;
+    window.addEventListener('resize', function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; lay(); });
+    });
+    /* A late web font or a slow stylesheet can change the heights after the
+       first pass, so settle it once more when the page is done. */
+    window.addEventListener('load', lay);
+  })();
+
+  /* ------------------------------------------------------------
      ONE PRINT, HELD UP
      ------------------------------------------------------------ */
   (function lightbox() {

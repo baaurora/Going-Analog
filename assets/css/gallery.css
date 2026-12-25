@@ -48,6 +48,16 @@
    being cropped to fit a landscape box. Tops line up, bottoms do not, which
    is what a contact sheet looks like. */
 .prints--film{align-items:start}
+/* The frames come back both ways up, so a row sized to its tallest member
+   leaves a hole under every landscape one standing beside an upright. At five
+   columns that was a third of the digital wall left blank. Each tile is given
+   a row span matching its own height instead, so the wall packs and an upright
+   simply reaches further down. The spans are set in gallery.js, and the class
+   only lands once that has run, so without it the wall keeps its old shape
+   rather than collapsing to 4px rows. The gap moves inside the tile so the
+   row unit can stay fine enough to round to. */
+.prints--film.is-packed{grid-auto-rows:4px;row-gap:0}
+.prints--film.is-packed > li{padding-bottom:clamp(18px,3.4vw,52px)}
 .prints--film .print{transform:none}
 .prints--film .print img{height:auto}
 @media (hover:hover){.prints--film .print:hover{transform:translateY(-3px)}}
