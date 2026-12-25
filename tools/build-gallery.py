@@ -40,6 +40,11 @@ EVENTS = [
         "sets": [
             {"slug": "1212",      "label": "Polaroids",   "kind": "pola"},
             {"slug": "1212-film", "label": "Disposables", "kind": "film"},
+            # Off a camera, not off a phone: the door policy held. These were
+            # saved to Bianca's roll in one sitting and they keep that order,
+            # so the wall runs the way the night ran. Same square treatment as
+            # the film, since they come back both ways up too.
+            {"slug": "1212-cam",  "label": "Digital",     "kind": "film"},
             # `deal` means this one is not a wall of its own. The cards are
             # spaced out down the room so you come upon them between the
             # photographs, the way they turned up on the night.
